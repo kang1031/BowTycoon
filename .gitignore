@@ -1,0 +1,72 @@
+# ==============================================
+# 활잡이의 내 집 마련 타이쿤 - Unity .gitignore
+# ==============================================
+
+# ---------- Unity 자동 생성 폴더 ----------
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# 에셋 스토어 도구
+/[Aa]ssets/AssetStoreTools*
+
+# Unity 자동 생성 플러그인/메타
+/[Aa]ssets/Plugins/Editor/JetBrains*
+/[Aa]ssets/[Ss]treamingAssets/aa.meta
+/[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# ---------- IDE / 에디터 ----------
+.vs/
+.vscode/
+.idea/
+.gradle/
+ExportedObj/
+.consulo/
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Unity 크래시/디버그 심볼
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+
+# ---------- 빌드 결과물 ----------
+*.apk
+*.aab
+*.unitypackage
+*.app
+*.exe
+*_BurstDebugInformation_DoNotShip/
+
+# ---------- 이 프로젝트 전용 ----------
+# 테스트 중 찍은 스크린샷
+/[Aa]ssets/[Ss]creenshots/
+/[Aa]ssets/[Ss]creenshots.meta
+# Claude 작업용 임시 폴더
+/Claude outputs/
+
+# ---------- OS ----------
+.DS_Store
+Thumbs.db
+Desktop.ini
