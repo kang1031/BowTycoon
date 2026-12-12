@@ -3,32 +3,25 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 설정 창 (전체 음량 / 효과음 / 배경음악). 어느 화면에서든 SettingsPanel.Open(root)로 띄움.
+/// 설정 창 (전체 음량 / 효과음 / 배경음악 / 마우스 감도). 어느 화면에서든 SettingsPanel.Open(root)로 띄움.
 /// 값은 Sfx 에 바로 반영되고 닫을 때 저장.
 /// </summary>
 public static class SettingsPanel
 {
     public static void Open(RectTransform root, Action onClosed = null)
     {
-        var ov = UIKit.Fill(root, "Settings");
-        UIKit.AddImage(ov, UITheme.Dim, true);
-        var win = UIKit.Place(ov, "Window", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980, 600));
-        var wi = UIKit.Panel(win, new Color(0.10f, 0.14f, 0.21f, 0.98f), 28f, 1.4f, true);
-        UIKit.AddOutline(wi, new Color(1f, 1f, 1f, 0.06f), 1.5f);
+        // 상점과 같은 원목·가죽 스타일 (어느 화면에서 열어도 같은 모습)
+        var ov = WoodUI.Modal(root, "Settings", new Vector2(980, 722), out var win);
+        WoodUI.Title(win, "설정", 50, -26, -100);
 
-        UIKit.Label(win, "설정", 50, UITheme.Gold, new Vector2(0, 1), new Vector2(1, 1), new Vector2(56, -110), new Vector2(-56, -26),
-            TextAnchor.MiddleLeft, FontStyle.Bold);
-        UIKit.Label(win, "음량", 26, UITheme.Sub, new Vector2(0, 1), new Vector2(1, 1), new Vector2(170, -110), new Vector2(-56, -26),
-            TextAnchor.MiddleLeft, FontStyle.Bold);
-        UIKit.AddRound(UIKit.Rect(win, "Line", new Vector2(0, 1), new Vector2(1, 1), new Vector2(56, -122), new Vector2(-56, -120)),
-            new Color(1f, 1f, 1f, 0.08f), 1f);
+        Row(win, 0, "전체 음량", WoodUI.Brass, Sfx.Master, v => { Sfx.Master = v; Sfx.Play("coin", 0.8f, 1f, 0.12f); });
+        Row(win, 1, "효과음", WoodUI.Brass, Sfx.SfxVolume, v => { Sfx.SfxVolume = v; Sfx.Play("coin", 0.8f, 1f, 0.12f); });
+        Row(win, 2, "배경음악", WoodUI.Brass, Sfx.BgmVolume, v => { Sfx.BgmVolume = v; });
+        Row(win, 3, "마우스 감도", WoodUI.Brass, Controls.Sensitivity01, v => { Controls.Sensitivity01 = v; },
+            v => Controls.Multiplier(v).ToString("0.0") + "x");
 
-        Row(win, 0, "전체 음량", UITheme.Gold, Sfx.Master, v => { Sfx.Master = v; Sfx.Play("coin", 0.8f, 1f, 0.12f); });
-        Row(win, 1, "효과음", UITheme.Mint, Sfx.SfxVolume, v => { Sfx.SfxVolume = v; Sfx.Play("coin", 0.8f, 1f, 0.12f); });
-        Row(win, 2, "배경음악", UITheme.Sky, Sfx.BgmVolume, v => { Sfx.BgmVolume = v; });
-
-        UIKit.MakeButton(UIKit.Place(win, "Close", new Vector2(0.5f, 0f), new Vector2(0, 66), new Vector2(320, 80)),
-            "닫기", 34, UITheme.BtnNeutral, UITheme.Text, () =>
+        WoodUI.Button(UIKit.Place(win, "Close", new Vector2(0.5f, 0f), new Vector2(0, 72), new Vector2(320, 80)),
+            "닫기", 34, WoodUI.Btn, WoodUI.BtnLip, WoodUI.Cream, () =>
             {
                 Sfx.SaveSettings();
                 Anim.CloseModal(ov, win, onClosed);
@@ -37,22 +30,23 @@ public static class SettingsPanel
         Anim.OpenModal(ov, win);
     }
 
-    static void Row(RectTransform win, int i, string label, Color accent, float value, Action<float> onChange)
+    static void Row(RectTransform win, int i, string label, Color accent, float value, Action<float> onChange, Func<float, string> format = null)
     {
-        float top = -150 - i * 110;
+        float top = -150 - i * 112;
         var row = UIKit.Rect(win, "Row" + i, new Vector2(0, 1), new Vector2(1, 1), new Vector2(56, top - 96), new Vector2(-56, top));
-        UIKit.AddRound(row, new Color(1f, 1f, 1f, 0.035f), 18f);
+        UIKit.AddRound(row, WoodUI.Inset, 18f);
         UIKit.AddRound(UIKit.Rect(row, "Accent", new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 18), new Vector2(6, -18)), accent, 3f);
 
-        UIKit.Label(row, label, 32, UITheme.Text, new Vector2(0, 0), new Vector2(0, 1), new Vector2(30, 0), new Vector2(230, 0),
+        UIKit.Label(row, label, 32, WoodUI.Cream, new Vector2(0, 0), new Vector2(0, 1), new Vector2(30, 0), new Vector2(230, 0),
             TextAnchor.MiddleLeft, FontStyle.Bold);
-        var pct = UIKit.Label(row, "", 30, accent, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-130, 0), new Vector2(-26, 0),
+        var pct = UIKit.Label(row, "", 30, WoodUI.GoldText, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-130, 0), new Vector2(-26, 0),
             TextAnchor.MiddleRight, FontStyle.Bold);
 
         var area = UIKit.Rect(row, "Slider", new Vector2(0, 0), new Vector2(1, 1), new Vector2(240, 0), new Vector2(-150, 0));
         var slider = MakeSlider(area, accent, value);
         Action<float> refresh = v =>
         {
+            if (format != null) { pct.text = format(v); return; }
             int p = Mathf.RoundToInt(v * 100f);
             pct.text = p == 0 ? "음소거" : p + "%";
         };
@@ -67,7 +61,7 @@ public static class SettingsPanel
         UIKit.AddImage(rt, new Color(0, 0, 0, 0), true);
 
         var track = UIKit.Rect(rt, "Track", new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -8), new Vector2(0, 8));
-        UIKit.AddRound(track, UITheme.Track, 8f);
+        UIKit.AddRound(track, new Color(0.12f, 0.06f, 0.03f), 8f);
 
         var fillArea = UIKit.Rect(rt, "FillArea", new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -8), new Vector2(0, 8));
         var fill = UIKit.Rect(fillArea, "Fill", Vector2.zero, new Vector2(0, 1), Vector2.zero, Vector2.zero);
@@ -78,7 +72,7 @@ public static class SettingsPanel
         var hs = UIKit.Rect(handle, "Shadow", Vector2.zero, Vector2.one, new Vector2(-4, -7), new Vector2(4, 1));
         UIKit.AddCircle(hs, new Color(0, 0, 0, 0.35f));
         var hb = UIKit.Fill(handle, "Body");
-        var himg = UIKit.AddCircle(hb, Color.white, true);
+        var himg = UIKit.AddCircle(hb, WoodUI.Cream, true);
         var dot = UIKit.Rect(hb, "Dot", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-8, -8), new Vector2(8, 8));
         UIKit.AddCircle(dot, accent);
 

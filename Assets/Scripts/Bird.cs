@@ -23,7 +23,14 @@ public class Bird : MonoBehaviour
     Vector3 dir, fallVel;
     float speed, t, phase, punch, deadTime, baseScale, flapSpeed;
     int hp;
-    Transform model, wingL, wingR;
+    Transform model, wingL, wingR, elbowL, elbowR;
+
+    // 히트스톱: 맞은 새만 잠깐 멈추고 모델을 떨게 함 (판정 위치는 그대로)
+    float freeze, freezeMax;
+    Renderer[] rends;
+    Material[] mats;
+    bool flashing;
+    static readonly Color FlashColor = new Color(1f, 1f, 0.96f);
 
     public static Bird Spawn(HuntManager m, int stage, BirdKind kind, int species, Vector3 from, Vector3 to, float speed, double value)
     {
@@ -57,6 +64,9 @@ public class Bird : MonoBehaviour
         rb.isKinematic = true;
         rb.useGravity = false;
         BuildModel();
+        rends = model.GetComponentsInChildren<Renderer>();
+        mats = new Material[rends.Length];
+        for (int i = 0; i < rends.Length; i++) mats[i] = rends[i].sharedMaterial;
     }
 
     void BuildModel()
@@ -66,80 +76,77 @@ public class Bird : MonoBehaviour
         model.SetParent(transform, false);
         model.localScale = Vector3.one * baseScale;
 
-        // 몸통
-        Vector3 bodyScale = s.roundBody ? new Vector3(0.85f, 0.8f, 0.9f) : new Vector3(0.7f, 0.55f, 1.05f);
-        Shapes.Prim(PrimitiveType.Sphere, model, Vector3.zero, bodyScale, s.body);
-        Shapes.Prim(PrimitiveType.Sphere, model, new Vector3(0, -0.08f, 0.1f), Vector3.Scale(bodyScale, new Vector3(0.78f, 0.72f, 0.68f)), s.belly);
+        // 몸통: 앞은 둥글고 뒤로 갈수록 가늘어지는 물방울 꼴 (구 2개) + 배
+        Vector3 bodyScale = s.roundBody ? new Vector3(0.86f, 0.8f, 0.95f) : new Vector3(0.66f, 0.56f, 1.0f);
+        Shapes.Prim(PrimitiveType.Sphere, model, new Vector3(0, 0, 0.05f), bodyScale, s.body);
+        Shapes.Prim(PrimitiveType.Sphere, model, new Vector3(0, 0.02f, -0.42f), Vector3.Scale(bodyScale, new Vector3(0.62f, 0.6f, 0.7f)), s.body);
+        Shapes.Prim(PrimitiveType.Sphere, model, new Vector3(0, -0.1f, 0.12f), Vector3.Scale(bodyScale, new Vector3(0.8f, 0.7f, 0.72f)), s.belly);
 
         // 머리 (두루미는 긴 목)
-        Vector3 head = s.roundBody ? new Vector3(0, 0.35f, 0.35f) : new Vector3(0, 0.22f, 0.5f);
+        Vector3 head = s.roundBody ? new Vector3(0, 0.34f, 0.36f) : new Vector3(0, 0.2f, 0.52f);
         if (s.longNeck)
         {
             Shapes.Prim(PrimitiveType.Cylinder, model, new Vector3(0, 0.38f, 0.6f), new Vector3(0.12f, 0.3f, 0.12f), s.body, new Vector3(40, 0, 0));
-            head = new Vector3(0, 0.6f, 0.82f);
+            head = new Vector3(0, 0.62f, 0.84f);
         }
-        float headSize = s.roundBody ? 0.55f : 0.45f;
+        float headSize = s.roundBody ? 0.56f : 0.44f;
         Shapes.Prim(PrimitiveType.Sphere, model, head, Vector3.one * headSize, s.longNeck ? s.belly : s.body);
         if (s.longNeck) Shapes.Prim(PrimitiveType.Sphere, model, head + new Vector3(0, 0.15f, 0), Vector3.one * 0.18f, s.accent); // 두루미 붉은 정수리
 
-        // 부리
-        if (s.hookBeak)
-            Shapes.Prim(PrimitiveType.Cube, model, head + new Vector3(0, -0.06f, 0.27f), new Vector3(0.12f, 0.12f, 0.2f), new Color(0.95f, 0.8f, 0.2f), new Vector3(35, 0, 0));
-        else if (s.longNeck)
-            Shapes.Prim(PrimitiveType.Cube, model, head + new Vector3(0, -0.03f, 0.4f), new Vector3(0.07f, 0.07f, 0.5f), new Color(0.35f, 0.3f, 0.2f));
-        else
-            Shapes.Prim(PrimitiveType.Cube, model, head + new Vector3(0, -0.04f, 0.3f), new Vector3(0.12f, 0.1f, 0.25f), new Color(1f, 0.6f, 0.1f));
+        // 부리: 앞으로 뾰족한 원뿔 (매·독수리는 아래로 굽고, 두루미는 길고 가늘게)
+        Color beakC = s.hookBeak ? new Color(0.95f, 0.8f, 0.2f) : s.longNeck ? new Color(0.35f, 0.3f, 0.2f) : new Color(1f, 0.6f, 0.1f);
+        float bl = s.longNeck ? 0.62f : s.hookBeak ? 0.26f : 0.3f;
+        float bw = s.longNeck ? 0.08f : s.hookBeak ? 0.17f : 0.14f;
+        var beak = Shapes.Cone(model, head + new Vector3(0, -0.04f, headSize * 0.4f), new Vector3(bw, bl, bw * 0.8f), beakC);
+        beak.transform.localRotation = Quaternion.Euler(s.hookBeak ? 114f : 92f, 0, 0);
 
         // 눈
         float ex = headSize * 0.3f, ey = headSize * 0.18f, ez = headSize * 0.38f;
-        if (s.bigEyes)
+        foreach (float sx in new[] { -1f, 1f })
         {
-            foreach (float sx in new[] { -1f, 1f })
+            if (s.bigEyes)
             {
                 Shapes.Prim(PrimitiveType.Sphere, model, head + new Vector3(sx * ex, ey, ez), Vector3.one * 0.2f, s.accent);
                 Shapes.Prim(PrimitiveType.Sphere, model, head + new Vector3(sx * ex, ey, ez + 0.07f), Vector3.one * 0.1f, Color.black);
             }
-        }
-        else
-        {
-            foreach (float sx in new[] { -1f, 1f })
-                Shapes.Prim(PrimitiveType.Sphere, model, head + new Vector3(sx * ex, ey, ez), Vector3.one * 0.08f, Color.black);
+            else Shapes.Prim(PrimitiveType.Sphere, model, head + new Vector3(sx * ex, ey, ez), Vector3.one * 0.09f, Color.black);
         }
 
-        // 볏 (머리 깃)
+        // 볏: 뒤로 누운 원뿔
         if (s.crest)
-            Shapes.Cone(model, head + new Vector3(0, headSize * 0.35f, -0.05f), new Vector3(0.16f, 0.35f, 0.16f), s.accent);
+        {
+            var crest = Shapes.Cone(model, head + new Vector3(0, headSize * 0.32f, -0.04f), new Vector3(0.16f, 0.38f, 0.12f), s.accent);
+            crest.transform.localRotation = Quaternion.Euler(-38f, 0, 0);
+        }
 
-        // 꼬리
+        // 꼬리: 긴 꼬리는 길게 뻗은 두 갈래, 나머지는 부채꼴
         if (s.longTail)
         {
-            Shapes.Prim(PrimitiveType.Cube, model, new Vector3(0, 0.05f, -0.95f), new Vector3(0.22f, 0.04f, 1.0f), s.wing);
-            Shapes.Prim(PrimitiveType.Cube, model, new Vector3(0, 0.05f, -1.45f), new Vector3(0.3f, 0.04f, 0.25f), s.accent);
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                Shapes.Prim(PrimitiveType.Cube, model, new Vector3(sx * 0.06f, 0.05f, -1.05f), new Vector3(0.14f, 0.035f, 1.05f), s.wing, new Vector3(0, sx * 5f, 0));
+                Shapes.Prim(PrimitiveType.Cube, model, new Vector3(sx * 0.1f, 0.05f, -1.62f), new Vector3(0.18f, 0.04f, 0.24f), s.accent, new Vector3(0, sx * 5f, 0));
+            }
         }
         else
-            Shapes.Prim(PrimitiveType.Cube, model, new Vector3(0, 0.05f, -0.62f), new Vector3(0.38f, 0.05f, 0.45f), s.wing);
+        {
+            for (int i = -1; i <= 1; i++)
+                Shapes.Prim(PrimitiveType.Cube, model, new Vector3(i * 0.1f, 0.06f, -0.8f), new Vector3(0.16f, 0.035f, 0.5f), i == 0 ? s.wing : Color.Lerp(s.wing, s.body, 0.4f), new Vector3(0, i * 16f, 0));
+        }
 
-        // 다리 (두루미)
+        // 다리 (두루미: 뒤로 뻗음)
         if (s.legs)
         {
             foreach (float sx in new[] { -0.1f, 0.1f })
                 Shapes.Prim(PrimitiveType.Cylinder, model, new Vector3(sx, -0.25f, -0.8f), new Vector3(0.04f, 0.4f, 0.04f), new Color(0.2f, 0.2f, 0.2f), new Vector3(80, 0, 0));
         }
 
-        // 날개
-        float wl = s.bigWings ? 1.5f : 1.0f;
-        float wx = s.roundBody ? 0.36f : 0.28f;
-        wingL = new GameObject("WingL").transform;
-        wingL.SetParent(model, false);
-        wingL.localPosition = new Vector3(-wx, 0.1f, 0);
-        Shapes.Prim(PrimitiveType.Cube, wingL, new Vector3(-wl * 0.5f, 0, 0), new Vector3(wl, 0.06f, 0.5f), s.wing);
-        Shapes.Prim(PrimitiveType.Cube, wingL, new Vector3(-wl * 0.85f, 0, -0.05f), new Vector3(wl * 0.3f, 0.065f, 0.4f), s.accent);
-
-        wingR = new GameObject("WingR").transform;
-        wingR.SetParent(model, false);
-        wingR.localPosition = new Vector3(wx, 0.1f, 0);
-        Shapes.Prim(PrimitiveType.Cube, wingR, new Vector3(wl * 0.5f, 0, 0), new Vector3(wl, 0.06f, 0.5f), s.wing);
-        Shapes.Prim(PrimitiveType.Cube, wingR, new Vector3(wl * 0.85f, 0, -0.05f), new Vector3(wl * 0.3f, 0.065f, 0.4f), s.accent);
+        // 날개: 두 마디 (어깨 → 팔꿈치 → 끝). 날갯짓할 때 바깥 마디가 늦게 따라와 접혔다 펼쳐짐
+        float span = s.bigWings ? 1.6f : 1.05f;
+        float chord = s.bigWings ? 0.62f : 0.5f;
+        float wx = s.roundBody ? 0.36f : 0.27f;
+        wingL = MakeWing(-1f, wx, span, chord, s, out elbowL);
+        wingR = MakeWing(1f, wx, span, chord, s, out elbowR);
 
         // 희귀새: 머리 위 빛나는 별
         if (Kind == BirdKind.Rare)
@@ -149,6 +156,37 @@ public class Bird : MonoBehaviour
         }
     }
 
+    /// <summary>한쪽 날개. side = -1(왼쪽) / 1(오른쪽). 반환값은 어깨, elbow는 바깥 마디의 회전축.</summary>
+    Transform MakeWing(float side, float wx, float span, float chord, BirdSpec s, out Transform elbow)
+    {
+        var root = new GameObject(side < 0 ? "WingL" : "WingR").transform;
+        root.SetParent(model, false);
+        root.localPosition = new Vector3(side * wx, 0.12f, 0.08f);
+        float inner = span * 0.45f, outer = span * 0.55f;
+
+        // 안쪽: 몸에 붙은 넓은 부분 + 앞가장자리 덮깃(몸 색)
+        Shapes.Prim(PrimitiveType.Cube, root, new Vector3(side * inner * 0.5f, 0, 0), new Vector3(inner, 0.07f, chord), s.wing);
+        Shapes.Prim(PrimitiveType.Cube, root, new Vector3(side * inner * 0.5f, 0.012f, chord * 0.3f), new Vector3(inner, 0.075f, chord * 0.32f), s.body);
+
+        elbow = new GameObject("Elbow").transform;
+        elbow.SetParent(root, false);
+        elbow.localPosition = new Vector3(side * inner, 0, 0);
+
+        // 바깥: 끝으로 갈수록 좁아지고 뒤로 젖혀짐
+        Shapes.Prim(PrimitiveType.Cube, elbow, new Vector3(side * outer * 0.3f, 0, -0.03f), new Vector3(outer * 0.6f, 0.06f, chord * 0.85f), s.wing);
+        Shapes.Prim(PrimitiveType.Cube, elbow, new Vector3(side * outer * 0.74f, 0, -0.1f), new Vector3(outer * 0.5f, 0.055f, chord * 0.55f), s.accent);
+
+        // 끝 깃: 큰 날개 새는 손가락처럼 갈라진 깃이 4개
+        int fingers = s.bigWings ? 4 : 2;
+        for (int i = 0; i < fingers; i++)
+        {
+            float zz = chord * 0.08f - i * chord * 0.15f - 0.08f;
+            Shapes.Prim(PrimitiveType.Cube, elbow, new Vector3(side * (outer * 0.98f + (fingers - i) * 0.02f), 0, zz),
+                new Vector3(outer * 0.3f, 0.045f, chord * 0.11f), s.accent, new Vector3(0, side * (-8f - i * 7f), 0));
+        }
+        return root;
+    }
+
     void OnEnable() { All.Add(this); }
     void OnDisable() { All.Remove(this); }
 
@@ -156,6 +194,20 @@ public class Bird : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
+
+        if (freeze > 0f)
+        {
+            freeze -= dt;
+            float k = Mathf.Clamp01(freeze / Mathf.Max(0.0001f, freezeMax));
+            // 맞은 쪽은 크게 떨기: 큰 진폭에서 작게 수렴
+            model.localPosition = new Vector3(Random.Range(-1f, 1f), Random.Range(-0.6f, 0.6f), 0f) * 0.22f * k;
+            if (freeze <= 0f)
+            {
+                model.localPosition = Vector3.zero;
+                if (flashing) SetFlash(false);
+            }
+            return;
+        }
 
         if (!Alive)
         {
@@ -169,7 +221,6 @@ public class Bird : MonoBehaviour
 
         t += dt;
         Vector3 pos = transform.position + dir * speed * dt;
-        if (mgr != null) pos += mgr.Wind * 0.25f * dt;
         if (Kind == BirdKind.Special)
         {
             Vector3 side = Vector3.Cross(Vector3.up, dir).normalized;
@@ -185,9 +236,21 @@ public class Bird : MonoBehaviour
         if (vel.sqrMagnitude > 0.01f)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(vel), 10f * dt);
 
-        float a = Mathf.Sin(t * flapSpeed + phase) * 45f;
+        // 날갯짓: 어깨가 먼저, 팔꿈치가 늦게 따라와 날개가 접혔다 펼쳐짐. 큰 날개 새는 가끔 활공
+        float ph = t * flapSpeed + phase;
+        float amp = 1f;
+        if (Spec.bigWings)
+        {
+            float g = Mathf.Clamp01((Mathf.Sin(t * 0.9f + phase) - 0.1f) / 0.4f);
+            amp = Mathf.Lerp(1f, 0.2f, g * g * (3f - 2f * g));
+        }
+        float a = Mathf.Sin(ph) * 42f * amp;
+        float e = (Mathf.Sin(ph - 0.9f) * 28f + 6f) * amp;
         wingL.localRotation = Quaternion.Euler(0, 0, a);
         wingR.localRotation = Quaternion.Euler(0, 0, -a);
+        elbowL.localRotation = Quaternion.Euler(0, 0, e);
+        elbowR.localRotation = Quaternion.Euler(0, 0, -e);
+        model.localPosition = new Vector3(0f, -Mathf.Cos(ph) * 0.05f * amp, 0f);   // 날갯짓에 맞춰 몸이 살짝 오르내림
 
         float s = baseScale * (1f + punch * 1.5f);
         if (Kind == BirdKind.Rare) s *= 1f + 0.06f * Mathf.Sin(t * 8f);
@@ -195,6 +258,23 @@ public class Bird : MonoBehaviour
         punch = Mathf.MoveTowards(punch, 0f, dt);
 
         if (pos.z < -3f || Mathf.Abs(pos.x) > 45f || pos.y > 30f || pos.y < 0.5f) Destroy(gameObject);
+    }
+
+    /// <summary>히트스톱: sec초 동안 이 새만 정지 (+ 하얗게 번쩍임).</summary>
+    public void Freeze(float sec, bool flash)
+    {
+        freeze = Mathf.Max(freeze, sec);
+        freezeMax = freeze;
+        if (flash) SetFlash(true);
+    }
+
+    void SetFlash(bool on)
+    {
+        if (rends == null) return;
+        flashing = on;
+        var white = Paint.Get(FlashColor);
+        for (int i = 0; i < rends.Length; i++)
+            if (rends[i] != null) rends[i].sharedMaterial = on ? white : mats[i];
     }
 
     /// <summary>피격 처리. 처치되면 true.</summary>

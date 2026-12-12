@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 코드로 그리는 벡터 아이콘 (SDF 래스터라이즈). 흰색 스프라이트라 Image.color로 색을 입힘.
+/// 코드로 그리는 픽셀 아이콘 (SDF를 20x20 칸에 찍음). 흰색 스프라이트라 Image.color로 색을 입힘.
 /// 좌표계: 아이콘 영역 [0,1]x[0,1], y 위쪽.
 /// </summary>
 public static class Icons
 {
-    const int S = 128;
+    const int S = 20;   // 픽셀 아이콘: 20x20 칸에 딱 떨어지게 그림
     static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -98,14 +98,14 @@ public static class Icons
     static Sprite Make(string key, SDF f)
     {
         if (cache.TryGetValue(key, out var s) && s != null) return s;
-        var tex = new Texture2D(S, S, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        var tex = new Texture2D(S, S, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
         var px = new Color32[S * S];
-        float aa = 1.3f / S;
+        float bias = 0.42f / S;   // 얇은 선이 사라지지 않게 살짝 두껍게
         for (int y = 0; y < S; y++)
             for (int x = 0; x < S; x++)
             {
                 float d = f(new Vector2((x + 0.5f) / S, (y + 0.5f) / S));
-                float a = Mathf.Clamp01(0.5f - d / aa);
+                float a = d <= bias ? 1f : 0f;   // 안티에일리어싱 없이 딱 끊김
                 px[y * S + x] = new Color32(255, 255, 255, (byte)(a * 255));
             }
         tex.SetPixels32(px);

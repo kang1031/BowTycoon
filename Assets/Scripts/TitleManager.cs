@@ -161,8 +161,8 @@ public class TitleManager : MonoBehaviour
     /// <summary>산맥 실루엣 텍스처 (위쪽은 투명, 능선 아래는 불투명). trees=true면 나무 실루엣을 얹음.</summary>
     static Sprite Ridge(int seed, float baseH, float amp, float freq, bool trees)
     {
-        const int W = 1024, H = 256;
-        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        const int W = 320, H = 80;   // 픽셀 산맥 (점 필터로 계단이 보이게)
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
         var px = new Color32[W * H];
         for (int x = 0; x < W; x++)
         {
@@ -179,7 +179,7 @@ public class TitleManager : MonoBehaviour
             for (int y = 0; y < H; y++)
             {
                 float v = y / (float)H;
-                float a = Mathf.Clamp01((h - v) * H * 0.8f);
+                float a = v <= h ? 1f : 0f;
                 px[y * W + x] = new Color32(255, 255, 255, (byte)(a * 255));
             }
         }
@@ -191,44 +191,49 @@ public class TitleManager : MonoBehaviour
     // ================= 타이틀 =================
     void BuildTitle()
     {
-        var shadow = new Color(0.05f, 0.2f, 0.4f, 0.55f);
         titleGroup = UIKit.Rect(root, "TitleGroup", new Vector2(0.05f, 0.5f), new Vector2(0.62f, 0.92f), Vector2.zero, Vector2.zero);
-        var sub = UIKit.Label(titleGroup, "활잡이의", 54, UITheme.Gold, new Vector2(0, 0.68f), new Vector2(1, 1), Vector2.zero, Vector2.zero, TextAnchor.LowerLeft, FontStyle.Bold);
-        UIKit.AddOutline(sub, new Color(0.45f, 0.25f, 0.05f, 0.9f), 2.5f);
-        var title = UIKit.Label(titleGroup, "내 집 마련 타이쿤", 116, Color.white, new Vector2(0, 0.28f), new Vector2(1.2f, 0.7f), Vector2.zero, Vector2.zero, TextAnchor.MiddleLeft, FontStyle.Bold);
-        UIKit.AddOutline(title, new Color(0.08f, 0.25f, 0.5f, 0.9f), 3.5f);
-        var ts = title.gameObject.AddComponent<Shadow>();
-        ts.effectColor = shadow; ts.effectDistance = new Vector2(6, -7);
-        UIKit.AddRound(UIKit.Rect(titleGroup, "Divider", new Vector2(0, 0.22f), new Vector2(0, 0.22f), new Vector2(4, -3), new Vector2(240, 3)), UITheme.Gold, 3f);
-        var tag = UIKit.Label(titleGroup, "새를 사냥하고, 골드를 모아, 5천억짜리 꿈의 대저택으로!", 30, Color.white, new Vector2(0, 0), new Vector2(1.2f, 0.18f), new Vector2(4, 0), Vector2.zero, TextAnchor.MiddleLeft, FontStyle.Bold);
-        UIKit.AddOutline(tag, new Color(0.08f, 0.25f, 0.5f, 0.7f), 2f);
+        var logo = Resources.Load<Sprite>("Logo/title_logo");
+        if (logo != null)
+        {
+            // 픽셀 로고: 원본 1픽셀 = 화면 3단위 (정수배라 픽셀이 고르게 보임)
+            const float Px = 3f;
+            var size = logo.rect.size * Px;
+            var rt = UIKit.Rect(titleGroup, "Logo", new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
+            rt.pivot = new Vector2(0, 0.5f);
+            rt.sizeDelta = size;
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = logo; img.raycastTarget = false;
+            return;
+        }
+        var title = UIKit.Label(titleGroup, "깃털 재테크", 116, Color.white, new Vector2(0, 0.28f), new Vector2(1.2f, 0.7f), Vector2.zero, Vector2.zero, TextAnchor.MiddleLeft, FontStyle.Bold);
+        UIKit.AddOutline(title, new Color(0.25f, 0.12f, 0.04f, 0.9f), 3.5f);
     }
 
     void BuildMenu()
     {
         bool hasSave = GameData.HasSave();
         menuRt = UIKit.Rect(root, "Menu", new Vector2(0.64f, 0.08f), new Vector2(0.95f, 0.5f), Vector2.zero, Vector2.zero);
-        var pi = UIKit.Panel(menuRt, new Color(0.08f, 0.2f, 0.36f, 0.38f), 30f, 0.8f);
-        UIKit.AddOutline(pi, new Color(1f, 1f, 1f, 0.35f), 1.5f);
+        WoodUI.LeatherCard(menuRt, 30f);   // 상점과 같은 가죽 간판
 
         var contRt = UIKit.Rect(menuRt, "Continue", new Vector2(0, 0.66f), new Vector2(1, 1), new Vector2(30, 8), new Vector2(-30, -30));
-        var cont = UIKit.MakeButton(contRt, "", 38, hasSave ? UITheme.BtnSuccess : UITheme.BtnDisabled, Color.white, OnContinue, out var contLabel);
+        // 한 화면에 강조 버튼은 하나만: 저장이 있으면 '이어하기', 없으면 '새 게임'
+        var cont = WoodUI.Button(contRt, "", 38, hasSave ? WoodUI.Hunt : WoodUI.Disabled, hasSave ? WoodUI.HuntLip : WoodUI.PlankLip, hasSave ? Color.white : WoodUI.Tan, OnContinue, out var contLabel);
         cont.interactable = hasSave;
         contLabel.text = hasSave
-            ? $"이어하기\n<size=20>보유 골드 {GameData.FormatGold(GameData.Gold)} G · 사냥 {GameData.HuntCount}회</size>"
-            : "이어하기\n<size=20>저장된 게임이 없습니다</size>";
+            ? $"이어하기\n<size=22>{GameData.FormatGold(GameData.Gold)} G</size>"
+            : "이어하기";
         menuButtons.Add(contRt);
 
         var newRt = UIKit.Rect(menuRt, "NewGame", new Vector2(0, 0.36f), new Vector2(1, 0.66f), new Vector2(30, 8), new Vector2(-30, -8));
-        UIKit.MakeButton(newRt, "새 게임", 42, UITheme.BtnPrimary, Color.white, () => OnNewGame(hasSave), out _);
+        WoodUI.Button(newRt, "새 게임", 42, hasSave ? WoodUI.Btn : WoodUI.Hunt, hasSave ? WoodUI.BtnLip : WoodUI.HuntLip, hasSave ? WoodUI.Cream : Color.white, () => OnNewGame(hasSave), out _);
         menuButtons.Add(newRt);
 
         var setRt = UIKit.Rect(menuRt, "Settings", new Vector2(0, 0), new Vector2(0.5f, 0.36f), new Vector2(30, 30), new Vector2(-8, -8));
-        UIKit.MakeButton(setRt, "설정", 34, UITheme.BtnNeutral, UITheme.Text, () => SettingsPanel.Open(root), out _);
+        WoodUI.Button(setRt, "설정", 34, WoodUI.Btn, WoodUI.BtnLip, WoodUI.Cream, () => SettingsPanel.Open(root), out _);
         menuButtons.Add(setRt);
 
         var quitRt = UIKit.Rect(menuRt, "Quit", new Vector2(0.5f, 0), new Vector2(1, 0.36f), new Vector2(8, 30), new Vector2(-30, -8));
-        UIKit.MakeButton(quitRt, "게임 종료", 34, UITheme.BtnNeutral, UITheme.Text, OnQuit, out _);
+        WoodUI.Button(quitRt, "게임 종료", 34, WoodUI.Btn, WoodUI.BtnLip, WoodUI.Cream, OnQuit, out _);
         menuButtons.Add(quitRt);
     }
 
@@ -242,25 +247,24 @@ public class TitleManager : MonoBehaviour
     {
         if (!hasSave) { StartNew(); return; }
 
-        var ov = UIKit.Fill(root, "Confirm");
-        UIKit.AddImage(ov, UITheme.Dim, true);
-        var win = UIKit.Place(ov, "Window", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 440));
-        var wi = UIKit.Panel(win, new Color(0.10f, 0.14f, 0.21f, 0.98f), 28f, 1.4f);
-        UIKit.AddOutline(wi, new Color(1f, 1f, 1f, 0.06f), 1.5f);
-        UIKit.Label(win, "새 게임을 시작할까요?", 48, UITheme.Gold, new Vector2(0, 0.66f), new Vector2(1, 1), Vector2.zero, new Vector2(0, -20), TextAnchor.MiddleCenter, FontStyle.Bold);
-        UIKit.Label(win, $"저장된 진행(보유 골드 {GameData.FormatGold(GameData.Gold)} G, 강화 기록)이\n모두 삭제되고 되돌릴 수 없어요.", 28, UITheme.Sub,
+        var ov = WoodUI.Modal(root, "Confirm", new Vector2(900, 440), out var win);
+        WoodUI.Title(win, "처음부터 할까요?", 46, -26, -130);
+        UIKit.Label(win, $"모은 {GameData.FormatGold(GameData.Gold)} G와 강화가\n전부 사라집니다.", 28, WoodUI.Tan,
             new Vector2(0, 0.36f), new Vector2(1, 0.66f), Vector2.zero, Vector2.zero, TextAnchor.MiddleCenter);
-        UIKit.MakeButton(UIKit.Rect(win, "Yes", new Vector2(0.05f, 0.07f), new Vector2(0.48f, 0.32f), Vector2.zero, Vector2.zero),
-            "새로 시작", 34, UITheme.BtnPrimary, Color.white, StartNew, out _);
-        UIKit.MakeButton(UIKit.Rect(win, "No", new Vector2(0.52f, 0.07f), new Vector2(0.95f, 0.32f), Vector2.zero, Vector2.zero),
-            "취소", 34, UITheme.BtnNeutral, UITheme.Text, () => Anim.CloseModal(ov, win), out _);
+        WoodUI.Button(UIKit.Rect(win, "Yes", new Vector2(0.05f, 0.09f), new Vector2(0.48f, 0.32f), Vector2.zero, Vector2.zero),
+            "새로 시작", 34, WoodUI.Hunt, WoodUI.HuntLip, Color.white, StartNew, out _);
+        WoodUI.Button(UIKit.Rect(win, "No", new Vector2(0.52f, 0.09f), new Vector2(0.95f, 0.32f), Vector2.zero, Vector2.zero),
+            "취소", 34, WoodUI.Btn, WoodUI.BtnLip, WoodUI.Cream, () => Anim.CloseModal(ov, win), out _);
         Anim.OpenModal(ov, win);
     }
 
     void StartNew()
     {
         GameData.ResetAll();
-        SceneFader.Load("Shop");
+        // 처음 3분 안에 재미를: 새 게임은 빈 상점 대신 1스테이지 사냥으로 바로 출발
+        GameData.SelectedStage = 0;
+        GameData.Save();
+        SceneFader.Load("Hunt");
     }
 
     void OnQuit()

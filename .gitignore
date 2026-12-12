@@ -65,6 +65,11 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]creenshots.meta
 # Claude 작업용 임시 폴더
 /Claude outputs/
+# 무료 효과음으로 바꾸기 전 원래 소리 백업 (게임에 안 쓰임)
+/SoundBackup_original/
+# Unity가 크래시 후 자동으로 만드는 복구용 씬
+/[Aa]ssets/_Recovery/
+/[Aa]ssets/_Recovery.meta
 
 # ---------- OS ----------
 .DS_Store

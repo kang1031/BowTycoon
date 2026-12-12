@@ -1,0 +1,7 @@
+Music by Juhani Junkala (SubspaceAudio), CC0 1.0 - opengameart.org
+bgm_title: JRPG Music Pack #1 Exploration - Grasslands
+bgm_shop: JRPG Music Pack #2 Towns - Sunshine Coast
+bgm_hunt: Chiptune Adventures - Stage 1
+bgm_hunt2 (안개 숲): JRPG Music Pack #1 Exploration - Prairie Nights
+bgm_hunt3 (설산): Chiptune Adventures - Stage 2
+bgm_hunt4 (용암 지대): Chiptune Adventures - Boss Fight

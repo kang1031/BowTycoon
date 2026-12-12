@@ -37,24 +37,41 @@ public static class UIKit
     static UnityEngine.Font font;
     static UnityEngine.Font boldFont;
 
-    /// <summary>굵은 글씨용 폰트 (Pretendard Bold). 없으면 기본 폰트.</summary>
+    /// <summary>굵은 글씨용 폰트 (갈무리11 Bold, 픽셀). 없으면 기본 폰트.</summary>
     public static UnityEngine.Font BoldFont
     {
         get
         {
-            if (boldFont == null) boldFont = Resources.Load<UnityEngine.Font>("Fonts/Pretendard-Bold");
+            if (boldFont == null) { boldFont = Resources.Load<UnityEngine.Font>("Fonts/Galmuri11-Bold"); Crisp(boldFont); }
             return boldFont != null ? boldFont : MainFont;
         }
     }
-    static Sprite roundSprite, softSprite, circleSprite;
+    static Sprite roundSprite, softSprite, circleSprite, frameSprite;
+    static bool fontHooked;
+
+    /// <summary>픽셀 폰트가 뭉개지지 않게 글자 텍스처를 점(Point) 필터로. 글자 텍스처가 다시 만들어질 때마다 다시 적용.</summary>
+    static void Crisp(UnityEngine.Font f)
+    {
+        if (f == null) return;
+        PointFilter(f);
+        if (!fontHooked) { UnityEngine.Font.textureRebuilt += PointFilter; fontHooked = true; }
+    }
+
+    static void PointFilter(UnityEngine.Font f)
+    {
+        if (f == null || f.material == null || f.material.mainTexture == null) return;
+        f.material.mainTexture.filterMode = FilterMode.Point;
+    }
     static readonly Dictionary<long, Sprite> gradCache = new Dictionary<long, Sprite>();
     const float RoundRadiusPx = 48f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        roundSprite = softSprite = circleSprite = null;
+        roundSprite = softSprite = circleSprite = frameSprite = radialSprite = null;
+        fontHooked = false;
         gradCache.Clear();
+        circleCache.Clear();
     }
 
     public static UnityEngine.Font MainFont
@@ -65,7 +82,8 @@ public static class UIKit
             {
                 try
                 {
-                    font = Resources.Load<UnityEngine.Font>("Fonts/Pretendard-Medium");
+                    font = Resources.Load<UnityEngine.Font>("Fonts/Galmuri11");
+                    Crisp(font);
                     if (font == null)
                         font = UnityEngine.Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "AppleGothic", "Noto Sans CJK KR", "Noto Sans KR", "NanumGothic", "Arial" }, 32);
                 }
@@ -76,44 +94,85 @@ public static class UIKit
         }
     }
 
-    // ================= 스프라이트 생성 =================
-    /// <summary>9-슬라이스용 둥근 사각형 (반지름 48px, 안티에일리어싱).</summary>
+    // ================= 스프라이트 생성 (레트로 픽셀) =================
+    // 모든 판·버튼·원은 안티에일리어싱 없는 픽셀 스프라이트 + 점 필터.
+    // 화면에서 픽셀 한 칸 = PixelUnit (캔버스 단위, 1920x1080 기준).
+    public const float PixelUnit = 4f;
+
+    static Texture2D NewTex(int w, int h)
+    {
+        return new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
+    }
+
+    static readonly Color32 On = new Color32(255, 255, 255, 255), Off = new Color32(255, 255, 255, 0);
+
+    /// <summary>9-슬라이스 픽셀 판 (16x16, 모서리는 2단 계단으로 깎음, 테두리 4px).</summary>
     public static Sprite RoundSprite
     {
         get
         {
-            if (roundSprite == null) roundSprite = MakeRounded(128, RoundRadiusPx, 1.2f, 48);
+            if (roundSprite == null) roundSprite = MakePixelPanel(false);
             return roundSprite;
         }
     }
 
-    /// <summary>부드러운 그림자용 (가장자리가 크게 흐려짐).</summary>
+    /// <summary>그림자용. 부드럽게 번지지 않는 단단한 픽셀 판 (판과 같은 모양).</summary>
     public static Sprite SoftSprite
     {
         get
         {
-            if (softSprite == null) softSprite = MakeRounded(128, 40f, 26f, 60);
+            if (softSprite == null) softSprite = MakePixelPanel(false);
             return softSprite;
         }
     }
 
+    /// <summary>테두리만 있는 픽셀 틀 (안쪽 선 장식용).</summary>
+    public static Sprite FrameSprite
+    {
+        get
+        {
+            if (frameSprite == null) frameSprite = MakePixelPanel(true);
+            return frameSprite;
+        }
+    }
+
+    static Sprite MakePixelPanel(bool hollow)
+    {
+        const int S = 16, B = 4;
+        var tex = NewTex(S, S);
+        var px = new Color32[S * S];
+        for (int y = 0; y < S; y++)
+            for (int x = 0; x < S; x++)
+            {
+                int dx = Mathf.Min(x, S - 1 - x), dy = Mathf.Min(y, S - 1 - y);
+                bool cut = (dx == 0 && dy <= 1) || (dx == 1 && dy == 0);   // 계단 모서리
+                bool on = !cut;
+                if (hollow) on = on && (dx == 0 || dy == 0 || (dx == 1 && dy == 1));
+                px[y * S + x] = on ? On : Off;
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(B, B, B, B));
+    }
+
     static Sprite radialSprite;
 
-    /// <summary>가운데에서 바깥으로 부드럽게 사라지는 빛 번짐 스프라이트.</summary>
+    /// <summary>빛 번짐: 부드러운 그라데이션 대신 4단계 띠 (픽셀 게임식).</summary>
     public static Sprite RadialSprite
     {
         get
         {
             if (radialSprite != null) return radialSprite;
-            const int s = 128;
-            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            const int s = 32;
+            var tex = NewTex(s, s);
             var px = new Color32[s * s];
             for (int y = 0; y < s; y++)
                 for (int x = 0; x < s; x++)
                 {
                     float r = new Vector2(x + 0.5f - s * 0.5f, y + 0.5f - s * 0.5f).magnitude / (s * 0.5f);
                     float a = Mathf.Clamp01(1f - r);
-                    px[y * s + x] = new Color32(255, 255, 255, (byte)(a * a * 255));
+                    a = Mathf.Ceil(a * a * 4f) / 4f;
+                    px[y * s + x] = new Color32(255, 255, 255, (byte)(a * 255));
                 }
             tex.SetPixels32(px);
             tex.Apply();
@@ -122,53 +181,46 @@ public static class UIKit
         }
     }
 
-    public static Sprite CircleSprite
-    {
-        get
-        {
-            if (circleSprite == null) circleSprite = MakeRounded(128, 64f, 1.2f, 0);
-            return circleSprite;
-        }
-    }
+    static readonly Dictionary<int, Sprite> circleCache = new Dictionary<int, Sprite>();
 
-    static Sprite MakeRounded(int size, float radius, float feather, int border)
+    /// <summary>픽셀 원 (기본 24x24, 계단 가장자리).</summary>
+    public static Sprite CircleSprite => CircleOf(24);
+
+    /// <summary>res x res 픽셀 원. 크기별로 따로 만들어 화면에서 픽셀 한 칸 크기를 맞춤.</summary>
+    public static Sprite CircleOf(int res)
     {
-        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        tex.wrapMode = TextureWrapMode.Clamp;
-        tex.filterMode = FilterMode.Bilinear;
-        var px = new Color32[size * size];
-        float half = size * 0.5f;
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
+        if (circleCache.TryGetValue(res, out var cs) && cs != null) return cs;
+        var tex = NewTex(res, res);
+        var px = new Color32[res * res];
+        for (int y = 0; y < res; y++)
+            for (int x = 0; x < res; x++)
             {
-                // 둥근 사각형 SDF
-                float qx = Mathf.Abs(x + 0.5f - half) - (half - radius);
-                float qy = Mathf.Abs(y + 0.5f - half) - (half - radius);
-                float outside = new Vector2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0) - radius;
-                float a = Mathf.Clamp01(0.5f - outside / feather);
-                if (feather > 2f) a = a * a * (3f - 2f * a);
-                px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                float d = new Vector2(x + 0.5f - res * 0.5f, y + 0.5f - res * 0.5f).magnitude;
+                px[y * res + x] = d <= res * 0.5f - 0.35f ? On : Off;
             }
         tex.SetPixels32(px);
         tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+        cs = Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f), 100f);
+        circleCache[res] = cs;
+        return cs;
     }
 
-    /// <summary>세로 그라데이션 스프라이트 (위 → 아래).</summary>
+    /// <summary>세로 그라데이션 (위 → 아래). 매끄럽게 이어지지 않고 8단계 띠로 끊김.</summary>
     public static Sprite VGradient(Color top, Color bottom)
     {
         long key = ((long)ColorUtility.ToHtmlStringRGBA(top).GetHashCode() << 32) ^ (uint)ColorUtility.ToHtmlStringRGBA(bottom).GetHashCode();
         if (gradCache.TryGetValue(key, out var s) && s != null) return s;
-        var tex = new Texture2D(2, 128, TextureFormat.RGBA32, false);
-        tex.wrapMode = TextureWrapMode.Clamp;
-        for (int y = 0; y < 128; y++)
+        const int H = 64, Bands = 8;
+        var tex = NewTex(2, H);
+        for (int y = 0; y < H; y++)
         {
-            Color c = Color.Lerp(bottom, top, y / 127f);
+            float t = Mathf.Floor(y / (float)H * Bands) / (Bands - 1);
+            Color c = Color.Lerp(bottom, top, t);
             tex.SetPixel(0, y, c);
             tex.SetPixel(1, y, c);
         }
         tex.Apply();
-        s = Sprite.Create(tex, new Rect(0, 0, 2, 128), new Vector2(0.5f, 0.5f), 100f);
+        s = Sprite.Create(tex, new Rect(0, 0, 2, H), new Vector2(0.5f, 0.5f), 100f);
         gradCache[key] = s;
         return s;
     }
@@ -185,6 +237,7 @@ public static class UIKit
         s.referenceResolution = new Vector2(1920, 1080);
         s.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         s.matchWidthOrHeight = 0.5f;
+        c.pixelPerfect = true;   // 픽셀 UI가 화면 픽셀에 맞춰 또렷하게
         return c;
     }
 
@@ -228,12 +281,13 @@ public static class UIKit
         return img;
     }
 
-    /// <summary>이미지를 둥근 모서리로 (radius = 캔버스 단위 반지름).</summary>
+    /// <summary>이미지를 픽셀 판으로. radius는 크기 기준: 크면 픽셀 한 칸이 크고, 아주 작으면(선 등) 거의 네모.</summary>
     public static Image Round(Image img, float radius)
     {
         img.sprite = RoundSprite;
         img.type = Image.Type.Sliced;
-        img.pixelsPerUnitMultiplier = RoundRadiusPx / Mathf.Max(1f, radius);
+        float unit = radius >= 10f ? PixelUnit : radius >= 4f ? PixelUnit * 0.5f : 0.5f;
+        img.pixelsPerUnitMultiplier = 1f / unit;
         return img;
     }
 
@@ -245,7 +299,10 @@ public static class UIKit
     public static Image AddCircle(RectTransform rt, Color c, bool raycast = false)
     {
         var img = AddImage(rt, c, raycast);
-        img.sprite = CircleSprite;
+        // 원 크기에 맞는 해상도를 골라, 큰 원도 작은 원도 픽셀 한 칸이 PixelUnit이 되게
+        float size = Mathf.Min(rt.rect.width, rt.rect.height);
+        int res = size > 1f ? Mathf.Clamp(Mathf.RoundToInt(size / PixelUnit), 8, 96) : 24;
+        img.sprite = CircleOf(res);
         img.preserveAspect = true;
         return img;
     }
@@ -265,10 +322,12 @@ public static class UIKit
     {
         if (shadow > 0f)
         {
-            var sh = Rect(rt, "Shadow", Vector2.zero, Vector2.one, new Vector2(-16, -22), new Vector2(16, 10));
-            var si = AddImage(sh, new Color(0, 0, 0, 0.45f * shadow));
+            // 픽셀 게임식 단단한 그림자: 번지지 않고 오른쪽 아래로 한 칸 밀림
+            var sh = Rect(rt, "Shadow", Vector2.zero, Vector2.one, new Vector2(PixelUnit, -PixelUnit * 2f), new Vector2(PixelUnit, -PixelUnit * 2f));
+            var si = AddImage(sh, new Color(0, 0, 0, 0.5f * shadow));
             si.sprite = SoftSprite;
             si.type = Image.Type.Sliced;
+            si.pixelsPerUnitMultiplier = 1f / PixelUnit;
             sh.SetAsFirstSibling();
         }
         var body = Fill(rt, "Body");
@@ -282,6 +341,7 @@ public static class UIKit
         t.font = MainFont;
         t.text = s;
         t.fontSize = size;
+        t.lineSpacing = 0.85f;   // 갈무리는 줄 간격이 넓어서 살짝 좁힘
         t.color = c;
         t.alignment = a;
         // 굵게 쓸 때는 진짜 Bold 폰트 파일을 사용 (가짜 굵기 방지)
@@ -304,8 +364,10 @@ public static class UIKit
     public static Button MakeButton(RectTransform rt, string label, int size, Color bg, Color fg, Action onClick, out Text text)
     {
         var body = Panel(rt, bg, 18f, 0.6f, true);
-        var gloss = Rect(body.rectTransform, "Gloss", new Vector2(0, 1), Vector2.one, new Vector2(14, -3), new Vector2(-14, -1));
-        AddRound(gloss, new Color(1, 1, 1, 0.18f), 1f); // 윗면 얇은 하이라이트 선
+        // 픽셀 버튼: 윗면 밝은 한 줄 + 어두운 외곽선
+        var gloss = Rect(body.rectTransform, "Gloss", new Vector2(0, 1), Vector2.one, new Vector2(PixelUnit * 2f, -PixelUnit * 2f), new Vector2(-PixelUnit * 2f, -PixelUnit));
+        AddImage(gloss, new Color(1, 1, 1, 0.22f));
+        AddOutline(body, new Color(0.08f, 0.04f, 0.02f, 0.9f), PixelUnit * 0.75f);
         var b = rt.gameObject.AddComponent<Button>();
         b.targetGraphic = body;
         var cb = b.colors;

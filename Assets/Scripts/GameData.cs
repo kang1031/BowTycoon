@@ -44,7 +44,7 @@ public static class GameData
     const string K = "AH_";
 
     public static readonly string[] StageNames = { "입구 숲", "안개 숲", "설산", "용암 지대" };
-    public static readonly string[] StageGimmicks = { "기본 사냥터", "짙은 안개로 시야 제한", "바람이 화살을 밀어냄", "특수새 '불사조' 등장" };
+    public static readonly string[] StageGimmicks = { "기본 사냥터", "짙은 안개로 시야 제한", "빠른 흰매와 귀한 두루미", "특수새 '불사조' 등장" };
     public static readonly double[] StageBirdPrice = { 15, 500, 8300, 70000 };
     public static readonly double[] StageUnlockCost = { 0, 950, 6100000, 3400000000 };
 
@@ -84,6 +84,8 @@ public static class GameData
     public static int HuntCount;
     public static double TotalEarned;
     public static List<CatchRecord> PendingCatch = new List<CatchRecord>();
+    /// <summary>사냥을 마치고 상점으로 왔음 (한 마리도 못 잡아도 결과 창을 띄우기 위한 플래그, 저장 안 함)</summary>
+    public static bool ShowResult;
 
     static bool loaded;
 
@@ -91,6 +93,7 @@ public static class GameData
     static void ResetStatics()
     {
         loaded = false;
+        ShowResult = false;
         Levels = new int[Defs.Length];
         PendingCatch = new List<CatchRecord>();
     }
@@ -172,6 +175,14 @@ public static class GameData
     // 속사 중 처치 시 +1초 확률 (Lv10 = 5%). 제한이 없으므로 '초당 처치 수 x 확률'이 1을 넘지 않도록 낮게 유지
     public static float RapidExtendChanceAt(int l) => 0.005f * l;
     public const float RapidExtendSeconds = 0.3f;                    // 한 번 연장될 때 늘어나는 시간
+    // 완벽 타이밍 사격: 끝까지 당긴 직후('딱' 소리) 짧은 구간에 놓으면 치명타 확률·탄속 보너스
+    public const float PerfectWindow = 0.12f;     // PERFECT 구간 길이(초)
+    public const float PerfectCritBonus = 0.3f;   // PERFECT 시 치명타 확률 +30%p
+    public const float PerfectSpeedMul = 1.15f;   // PERFECT 시 탄속 x1.15
+    // 오래 버티기의 대가: 꽉 당긴 채 SwayDelay초가 지나면 조준이 흔들리기 시작, SwayRamp초에 걸쳐 최대치
+    public const float SwayDelay = 1.0f;
+    public const float SwayRamp = 1.5f;
+    public const float SwayMax = 0.035f;          // 최대 흔들림 (화면 높이 대비)
     public static float CritMultAt(int l) => 2f + 0.15f * l;   // 치명타 판매가 배율 (기본 x2, Lv10 = x3.5)
     public static float ExplosionRadiusAt(int l) => l <= 0 ? 0f : 0.8f + 0.25f * l;
     public static float ComboStepAt(int l) => 0.01f * l;
@@ -206,8 +217,8 @@ public static class GameData
         switch (id)
         {
             case UpgradeId.ArrowSpeed: return $"탄속 {ArrowSpeedAt(l):0}";
-            case UpgradeId.FireRate: return $"당기기 {DrawTimeAt(l):0.00}초 · 쿨타임 {FireCooldownAt(l):0.00}초";
-            case UpgradeId.Homing: return l == 0 ? "유도 없음" : $"휨 {HomingTurnAt(l):0}°/초 · 범위 {HomingRangeAt(l):0}m";
+            case UpgradeId.FireRate: return $"당기기 {DrawTimeAt(l):0.00}초   쿨타임 {FireCooldownAt(l):0.00}초";
+            case UpgradeId.Homing: return l == 0 ? "유도 없음" : $"휨 {HomingTurnAt(l):0}°/초   범위 {HomingRangeAt(l):0}m";
             case UpgradeId.MultiShot: return $"{ArrowCountAt(l)}발 동시 발사";
             case UpgradeId.BirdValue: return $"판매가 x{ValueMultAt(l):0.00}";
             case UpgradeId.AutoSell: return l == 0 ? "수동 정산" : "자동 정산";
@@ -226,7 +237,7 @@ public static class GameData
             case UpgradeId.RapidExtend: return l == 0 ? "연장 없음" : $"처치 시 {RapidExtendChanceAt(l) * 100f:0.#}% 확률 +{RapidExtendSeconds:0.0}초";
             case UpgradeId.Explosive: return l == 0 ? "폭발 없음" : $"반경 {ExplosionRadiusAt(l):0.0}m";
             case UpgradeId.Combo: return l == 0 ? "보너스 없음" : $"콤보당 +{l}% (최대 20콤보)";
-            case UpgradeId.SpawnRate: return l == 0 ? "기본 출현량" : $"출현 x{SpawnMultAt(l):0.0} · 무리 {FlockChanceAt(l) * 100f:0}%";
+            case UpgradeId.SpawnRate: return l == 0 ? "기본 출현량" : $"출현 x{SpawnMultAt(l):0.0}   무리 {FlockChanceAt(l) * 100f:0}%";
         }
         return "";
     }

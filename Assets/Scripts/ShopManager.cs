@@ -82,7 +82,8 @@ public class ShopManager : MonoBehaviour
 
     void Start()
     {
-        if (GameData.PendingCatch.Count > 0) StartCoroutine(Settlement());
+        if (GameData.PendingCatch.Count > 0 || GameData.ShowResult) StartCoroutine(Settlement());
+        GameData.ShowResult = false;
         // 등장 연출
         Sfx.PlayBgm("bgm_shop");
         foreach (var n in new[] { "GoldCard", "MansionCard", "SettingsBtn", "MenuBtn", "MansionBtn" }) Slide(n, new Vector2(0, 70), 0f);
@@ -111,8 +112,6 @@ public class ShopManager : MonoBehaviour
             var hl = UIKit.Rect(bg, "SeamHi", new Vector2(i / 11f, 0), new Vector2(i / 11f, 1), new Vector2(2, 0), new Vector2(3, 0));
             UIKit.AddImage(hl, new Color(1f, 0.85f, 0.6f, 0.06f));
         }
-        var glow = UIKit.Place(bg, "Glow", new Vector2(0.5f, 0.52f), Vector2.zero, new Vector2(2200, 1500));
-        UIKit.AddImage(glow, new Color(1f, 0.78f, 0.5f, 0.10f)).sprite = UIKit.RadialSprite;
         UIKit.AddGradient(UIKit.Rect(bg, "ShadeTop", new Vector2(0, 0.85f), Vector2.one, Vector2.zero, Vector2.zero), new Color(0, 0, 0, 0.25f), new Color(0, 0, 0, 0f));
         UIKit.AddGradient(UIKit.Rect(bg, "ShadeBot", Vector2.zero, new Vector2(1, 0.18f), Vector2.zero, Vector2.zero), new Color(0, 0, 0, 0f), new Color(0, 0, 0, 0.35f));
     }
@@ -124,7 +123,7 @@ public class ShopManager : MonoBehaviour
         WoodUI.LeatherCard(goldCard);
         var coin = WoodUI.Medal(goldCard, "Coin", new Vector2(0, 0.5f), new Vector2(64, 2), 70);
         UIKit.Label(coin, "G", 34, WoodUI.DarkText, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAnchor.MiddleCenter, FontStyle.Bold);
-        UIKit.Label(goldCard, "사냥꾼의 금고", 19, WoodUI.Tan, new Vector2(0, 0.55f), Vector2.one, new Vector2(116, 0), new Vector2(-20, -14), TextAnchor.MiddleLeft, FontStyle.Bold);
+        UIKit.Label(goldCard, "골드", 19, WoodUI.Tan, new Vector2(0, 0.55f), Vector2.one, new Vector2(116, 0), new Vector2(-20, -14), TextAnchor.MiddleLeft, FontStyle.Bold);
         goldText = UIKit.Label(goldCard, "", 42, WoodUI.GoldText, Vector2.zero, new Vector2(1, 0.62f), new Vector2(114, 12), new Vector2(-20, 0), TextAnchor.MiddleLeft, FontStyle.Bold);
         var gs = goldText.gameObject.AddComponent<Shadow>();
         gs.effectColor = new Color(0.25f, 0.12f, 0.02f, 0.9f); gs.effectDistance = new Vector2(0, -3);
@@ -132,7 +131,7 @@ public class ShopManager : MonoBehaviour
         // 대저택 목표
         var mCard = UIKit.Rect(root, "MansionCard", new Vector2(0.3f, 1), new Vector2(0.83f, 1), new Vector2(18, -138), new Vector2(-18, -24));
         WoodUI.LeatherCard(mCard);
-        UIKit.Label(mCard, "꿈의 대저택  <size=19><color=#CFA984>목표 5천억 G</color></size>", 26, WoodUI.Cream, new Vector2(0, 0.5f), new Vector2(0.7f, 1), new Vector2(28, 0), new Vector2(0, -10), TextAnchor.MiddleLeft, FontStyle.Bold);
+        UIKit.Label(mCard, "대저택  <size=19><color=#CFA984>5천억 G</color></size>", 26, WoodUI.Cream, new Vector2(0, 0.5f), new Vector2(0.7f, 1), new Vector2(28, 0), new Vector2(0, -10), TextAnchor.MiddleLeft, FontStyle.Bold);
         mansionPct = UIKit.Label(mCard, "", 26, WoodUI.GoldText, new Vector2(0.7f, 0.5f), Vector2.one, Vector2.zero, new Vector2(-28, -10), TextAnchor.MiddleRight, FontStyle.Bold);
         var track = UIKit.Rect(mCard, "Bar", Vector2.zero, new Vector2(1, 0), new Vector2(28, 20), new Vector2(-28, 44));
         UIKit.AddRound(track, new Color(0.15f, 0.08f, 0.04f), 12f);
@@ -145,7 +144,7 @@ public class ShopManager : MonoBehaviour
         WoodUI.Button(UIKit.Rect(root, "SettingsBtn", new Vector2(0.83f, 1), new Vector2(0.915f, 1), new Vector2(0, -132), new Vector2(-6, -24)),
             "설정", 24, WoodUI.Btn, WoodUI.BtnLip, WoodUI.Cream, () => SettingsPanel.Open(root), out _);
         WoodUI.Button(UIKit.Rect(root, "MenuBtn", new Vector2(0.915f, 1), new Vector2(1, 1), new Vector2(6, -132), new Vector2(-30, -24)),
-            "메인\n화면", 24, WoodUI.Btn, WoodUI.BtnLip, WoodUI.Cream, () => { GameData.Save(); SceneFader.Load("Title"); }, out _);
+            "메인", 24, WoodUI.Btn, WoodUI.BtnLip, WoodUI.Cream, () => { GameData.Save(); SceneFader.Load("Title"); }, out _);
     }
 
     // ================= 강화 마인드맵 =================
@@ -189,7 +188,7 @@ public class ShopManager : MonoBehaviour
         var tag = UIKit.Place(panel, "Tag", new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(380, 40));
         UIKit.AddRound(tag, new Color(0.23f, 0.14f, 0.08f), 12f);
         UIKit.AddOutline(tag.GetComponent<Image>(), new Color(0.79f, 0.6f, 0.29f, 0.9f), 2f);
-        UIKit.Label(tag, "강화 작업대 · 블록을 눌러 바로 강화", 19, WoodUI.GoldText, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAnchor.MiddleCenter, FontStyle.Bold);
+        UIKit.Label(tag, "강화", 19, WoodUI.GoldText, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAnchor.MiddleCenter, FontStyle.Bold);
 
         var map = UIKit.Rect(panel, "MindMap", Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(0, -20));
         var lines = UIKit.Fill(map, "Lines");
@@ -263,8 +262,8 @@ public class ShopManager : MonoBehaviour
         var hcb = hbtn.colors; hcb.highlightedColor = new Color(1.1f, 1.1f, 1.1f); hcb.pressedColor = new Color(0.8f, 0.8f, 0.8f); hcb.selectedColor = Color.white; hbtn.colors = hcb;
         hbtn.onClick.AddListener(() => { Sfx.Play("click", 0.7f); OnMansion(); });
         h.gameObject.AddComponent<UIButtonFx>();
-        CategoryNode(nodes, "활 / 화살", bowHub);
-        CategoryNode(nodes, "사냥터 / 상점", shopHub);
+        CategoryNode(nodes, "활", bowHub);
+        CategoryNode(nodes, "사냥", shopHub);
 
         // 마우스를 올리면 뜨는 설명 툴팁 (양피지 쪽지)
         tooltip = UIKit.Rect(root, "Tooltip", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -369,7 +368,7 @@ public class ShopManager : MonoBehaviour
             r.desc.color = max ? new Color(0.45f, 0.24f, 0.03f) : WoodUI.GoldText;
             r.ring.enabled = can || sel;
             r.ring.color = sel ? WoodUI.Cream : WoodUI.GoldText;
-            r.glow.enabled = can;
+            r.glow.enabled = false;   // 픽셀 UI에선 빛 번짐이 블록 밖으로 튀어나온 네모가 되므로 끔. 살 수 있음은 금색 테두리(ring)로 표시
         }
 
         if (!hovered.HasValue) { tooltip.gameObject.SetActive(false); return; }
@@ -384,8 +383,8 @@ public class ShopManager : MonoBehaviour
         detailEffect.text = smax ? $"현재: {GameData.StatText(hid, sl)}" : $"{GameData.StatText(hid, sl)}  →  {GameData.StatText(hid, sl + 1)}";
         if (smax) detailCost.text = "<color=#A8521C>최대 레벨</color>";
         else if (slock) detailCost.text = $"<color=#B23A28>[잠김] {GameData.RequireText(hid)}</color>";
-        else if (GameData.Gold >= sc) detailCost.text = $"<color=#3F7A2E>클릭해서 강화 · {GameData.FormatGold(sc)} G</color>";
-        else detailCost.text = $"<color=#B23A28>골드 부족 · {GameData.FormatGold(sc)} G</color>";
+        else if (GameData.Gold >= sc) detailCost.text = $"<color=#3F7A2E>{GameData.FormatGold(sc)} G</color>";
+        else detailCost.text = $"<color=#B23A28>골드 부족  {GameData.FormatGold(sc)} G</color>";
         tooltip.gameObject.SetActive(true);
         tooltip.SetAsLastSibling();
         PlaceTooltip();
@@ -417,7 +416,7 @@ public class ShopManager : MonoBehaviour
     {
         yield return new WaitForSeconds(0.55f);
         Sfx.Play("unlock", 0.8f);
-        Toast($"새 강화 해금!  {name}");
+        Toast($"{name} 해금");
     }
 
     void Slide(string n, Vector2 off, float delay)
@@ -483,7 +482,7 @@ public class ShopManager : MonoBehaviour
     void OpenStageSelect()
     {
         if (stageWin != null) return;
-        stageWin = MakeModal("StageSelect", new Vector2(1340, 820), "사냥터 선택", $"카드를 누르면 바로 출발해요 · 제한시간 {GameData.HuntTime:0}초", out var win);
+        stageWin = MakeModal("StageSelect", new Vector2(1340, 820), "사냥터 선택", null, out var win);
         stageWinWindow = win;
 
         cards.Clear();
@@ -528,7 +527,7 @@ public class ShopManager : MonoBehaviour
             SceneFader.Load("Hunt");
         }
         else if (i == GameData.UnlockedStages) OnBuy(UpgradeId.NextStage);
-        else Toast("이전 사냥터를 먼저 해금하세요");
+        else Toast("앞 사냥터부터 해금");
     }
 
     void BuildToast()
@@ -563,7 +562,7 @@ public class ShopManager : MonoBehaviour
         {
             bool canBuy = ratio >= 1.0;
             mansionBtnText.text = "대저택";
-            mansionSub.text = canBuy ? "지금 구매하기!" : $"구매하기 · {Math.Min(100.0, ratio * 100.0):0.0}%";
+            mansionSub.text = canBuy ? "구매 가능" : $"{Math.Min(100.0, ratio * 100.0):0.0}%";
             mansionBtnImg.color = canBuy ? new Color(0.3f, 0.55f, 0.25f) : new Color(0.55f, 0.33f, 0.16f);
             mansionBtnText.color = WoodUI.Cream;
             mansionSub.color = canBuy ? new Color(1f, 0.95f, 0.6f) : WoodUI.Tan;
@@ -584,16 +583,16 @@ public class ShopManager : MonoBehaviour
             c.title.text = $"<size=20>STAGE {i + 1}</size>   {GameData.StageNames[i]}";
             c.title.color = open ? Color.white : WoodUI.Tan;
             if (open)
-                c.info.text = $"새 1마리  <color=#FFCA52><b>{GameData.FormatGold(GameData.StageBirdPrice[i])} G</b></color>~\n{GameData.StageGimmicks[i]}\n<color=#B8F08A><b>▶  클릭해서 출발</b></color>";
+                c.info.text = $"마리당 <color=#FFCA52><b>{GameData.FormatGold(GameData.StageBirdPrice[i])} G</b></color>부터\n{GameData.StageGimmicks[i]}";
             else if (i == unlocked)
-                c.info.text = $"잠김 · 해금 비용\n<color=#FFCA52><b>{GameData.FormatGold(GameData.StageUnlockCost[i])} G</b></color>\n<size=19>클릭해서 해금</size>";
+                c.info.text = $"해금  <color=#FFCA52><b>{GameData.FormatGold(GameData.StageUnlockCost[i])} G</b></color>";
             else
-                c.info.text = "잠김\n<size=19>이전 사냥터를 먼저 해금하세요</size>";
+                c.info.text = "잠김";
         }
 
-        huntLabel.text = $"사냥 나가기\n<size=21>사냥터 고르기 · 제한시간 {GameData.HuntTime:0}초</size>";
-        statsText.text = $"<color=#FFF2DC><b><size=25>사냥 기록 {GameData.HuntCount}회</size></b></color>  ·  잡은 새 {GameData.TotalCaught}마리  ·  누적 {GameData.FormatGold(GameData.TotalEarned)} G\n" +
-                         $"<size=19>화살 {GameData.ArrowCount}발 · 쿨타임 {GameData.FireCooldown:0.00}초 · 탄속 {GameData.ArrowSpeed:0} · 판매가 x{GameData.ValueMult:0.00}</size>";
+        huntLabel.text = $"사냥 나가기  <size=26>{GameData.HuntTime:0}초</size>";
+        statsText.text = $"<color=#FFF2DC><size=25>사냥 {GameData.HuntCount}회</size></color>   새 {GameData.TotalCaught}마리   누적 {GameData.FormatGold(GameData.TotalEarned)} G\n" +
+                         $"<size=19>화살 {GameData.ArrowCount}발   쿨타임 {GameData.FireCooldown:0.00}초   탄속 {GameData.ArrowSpeed:0}   판매가 x{GameData.ValueMult:0.00}</size>";
     }
 
     // ================= 이벤트 =================
@@ -601,14 +600,14 @@ public class ShopManager : MonoBehaviour
     {
         var d = GameData.Def(id);
         rowById.TryGetValue(id, out var row);
-        if (GameData.IsMax(id)) { Toast("이미 최대 레벨입니다"); if (row != null) Anim.Shake(row.rt, 6f); return; }
+        if (GameData.IsMax(id)) { Toast("최대 레벨"); if (row != null) Anim.Shake(row.rt, 6f); return; }
         if (!GameData.IsUnlocked(id)) { Toast($"잠김: {GameData.RequireText(id)}"); return; }
         if (GameData.TryBuy(id))
         {
             if (id == UpgradeId.NextStage)
                 Toast($"STAGE {GameData.UnlockedStages} {GameData.StageNames[GameData.UnlockedStages - 1]} 해금!");
             else
-                Toast($"{d.name} Lv.{GameData.Level(id)} 강화 완료!");
+                Toast($"{d.name} Lv.{GameData.Level(id)}");
             if (row != null && row.rt.gameObject.activeInHierarchy)
             {
                 Anim.Pulse(row.rt, 0.12f);
@@ -619,7 +618,7 @@ public class ShopManager : MonoBehaviour
         }
         else
         {
-            Toast("골드가 부족합니다");
+            Toast("골드 부족");
             if (row != null) Anim.Shake(row.rt);
             Sfx.Play("fail", 0.7f);
         }
@@ -631,7 +630,7 @@ public class ShopManager : MonoBehaviour
         if (GameData.MansionOwned) { StartCoroutine(Ending()); return; }
         if (GameData.Gold < GameData.MansionPrice)
         {
-            Toast($"대저택까지 {GameData.FormatGold(GameData.MansionPrice - GameData.Gold)} G 더 필요해요");
+            Toast($"{GameData.FormatGold(GameData.MansionPrice - GameData.Gold)} G 모자람");
             return;
         }
         GameData.Gold -= GameData.MansionPrice;
@@ -664,10 +663,24 @@ public class ShopManager : MonoBehaviour
     }
 
     // ================= 정산 =================
+    const float HeaderBottom = 138f;   // 윗줄 카드 아래 끝 (화면 위에서부터, GoldCard의 -138과 같음)
+
     IEnumerator Settlement()
     {
         var list = new List<CatchRecord>(GameData.PendingCatch);
-        var ov = MakeModal("SettleOverlay", new Vector2(1120, 840), "사냥 정산", "잡은 새를 팔아 골드로 바꿔요", out var win);
+        var ov = MakeModal("SettleOverlay", new Vector2(1120, 840), "정산", null, out var win);
+        // 정산 중엔 금고 카드를 어두운 덮개 위로 올려 동전이 들어가 쌓이는 게 보이게
+        var goldCard = root.Find("GoldCard");
+        int goldCardIdx = goldCard != null ? goldCard.GetSiblingIndex() : -1;
+        if (goldCard != null)
+        {
+            goldCard.SetAsLastSibling();
+            // 정산 창을 윗줄(금고·대저택 카드) 바로 아래에 붙임.
+            // 화면 위쪽 기준으로 고정해서, 해상도나 등장 애니메이션(카드가 위에서 미끄러져 내려옴) 중에도 겹치지 않음.
+            win.anchorMin = win.anchorMax = new Vector2(0.5f, 1f);
+            win.pivot = new Vector2(0.5f, 1f);
+            win.anchoredPosition = new Vector2(0f, -(HeaderBottom + 18f));
+        }
 
         var counts = new Dictionary<string, int>();
         var unit = new Dictionary<string, double>();
@@ -675,7 +688,7 @@ public class ShopManager : MonoBehaviour
         double total = 0;
         foreach (var r in list)
         {
-            string key = $"{GameData.StageNames[r.stage]} · {BirdSpecies.Name(r.stage, r.kind, r.species)}";
+            string key = $"{BirdSpecies.Name(r.stage, r.kind, r.species)}";
             double v = GameData.SellValue(r);
             if (!counts.ContainsKey(key)) { counts[key] = 0; unit[key] = v; order.Add(key); }
             counts[key]++;
@@ -684,6 +697,7 @@ public class ShopManager : MonoBehaviour
         var listCard = UIKit.Rect(win, "List", new Vector2(0, 1), new Vector2(1, 1), new Vector2(50, -370), new Vector2(-50, -140));
         UIKit.AddRound(listCard, new Color(0.16f, 0.08f, 0.04f, 0.6f), 18f);
         var sb = new StringBuilder();
+        if (list.Count == 0) sb.AppendLine("\n이번엔 빈손");
         foreach (var k in order) sb.AppendLine($"{k}  <color=#FFF2DC><b>x{counts[k]}</b></color>    <color=#FFCA52>개당 {GameData.FormatGold(unit[k])} G</color>");
         UIKit.Label(listCard, sb.ToString(), 25, WoodUI.Tan, Vector2.zero, Vector2.one, new Vector2(24, 12), new Vector2(-24, -14), TextAnchor.UpperCenter);
         UIKit.Label(win, $"예상 수익  <color=#FFCA52>{GameData.FormatGold(total)} G</color>", 34, Text, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -440), new Vector2(0, -385), TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -693,9 +707,7 @@ public class ShopManager : MonoBehaviour
 
         bool auto = GameData.Level(UpgradeId.AutoSell) > 0;
         var sellRt = UIKit.Place(win, "SellBtn", new Vector2(0.5f, 0), new Vector2(0, 165), new Vector2(560, 130));
-        var sellBtn = UIKit.MakeButton(sellRt, auto ? "자동 정산 중..." : "클릭해서 판매!", 44, auto ? UITheme.BtnDisabled : UITheme.BtnSuccess, Color.white, null, out var sellLabel);
-        if (!auto)
-            UIKit.Label(win, "상점 강화 '자동 판매'를 구매하면 클릭 없이 자동 정산됩니다", 20, WoodUI.Tan, Vector2.zero, new Vector2(1, 0), new Vector2(0, 40), new Vector2(0, 80), TextAnchor.MiddleCenter);
+        var sellBtn = WoodUI.Button(sellRt, auto ? "자동 판매 중" : "팔기\n<size=22>꾹 누르면 연속</size>", 44, auto ? WoodUI.Disabled : WoodUI.Hunt, auto ? WoodUI.PlankLip : WoodUI.HuntLip, auto ? WoodUI.Tan : Color.white, null, out var sellLabel);
 
         int idx = 0;
         double earned = 0;
@@ -712,6 +724,7 @@ public class ShopManager : MonoBehaviour
             earnedText.text = $"+{GameData.FormatGold(earned)} G";
             earnedText.transform.localScale = Vector3.one * 1.12f;
             Sfx.Play("coin", 0.6f, 1f + Mathf.Min(idx, 40) * 0.012f, 0.04f);
+            SpawnCoin(sellRt);
         };
 
         if (auto)
@@ -733,33 +746,150 @@ public class ShopManager : MonoBehaviour
         }
         else
         {
-            sellBtn.onClick.AddListener(() => { sellOne(); RefreshAll(); });
+            // 누르는 순간 한 마리 판매(즉시 반응), 꾹 누르고 있으면 점점 빨라지며 연속 판매
+            var hold = sellBtn.gameObject.AddComponent<UIHold>();
+            float holdT = 0f, acc = 0f;
+            hold.onDown = () => { sellOne(); RefreshAll(); holdT = 0f; acc = 0f; };
             while (idx < list.Count)
             {
+                if (hold.Held)
+                {
+                    holdT += Time.unscaledDeltaTime;
+                    if (holdT > HoldDelay)
+                    {
+                        float rate = Mathf.Lerp(HoldRateStart, HoldRateMax, Mathf.Clamp01((holdT - HoldDelay) / HoldRampTime));
+                        acc += Time.unscaledDeltaTime * rate;
+                        int n = 0;
+                        while (acc >= 1f && idx < list.Count) { acc -= 1f; sellOne(); n++; }
+                        if (n > 0) RefreshAll();
+                    }
+                }
                 earnedText.transform.localScale = Vector3.Lerp(earnedText.transform.localScale, Vector3.one, Time.deltaTime * 12f);
                 yield return null;
             }
+            Destroy(hold);
         }
 
         earnedText.transform.localScale = Vector3.one;
         GameData.PendingCatch.Clear();
         GameData.Save();
-        earnedText.text = $"정산 완료!  +{GameData.FormatGold(earned)} G";
+        earnedText.text = $"+{GameData.FormatGold(earned)} G";
         Sfx.Play("cash", 0.9f);
         earnedText.color = GoldC;
 
         sellBtn.onClick.RemoveAllListeners();
         sellBtn.interactable = true;
-        sellLabel.text = "확인";
-        UIKit.BodyOf(sellBtn).color = UITheme.BtnPrimary;
-        bool done = false;
+        int affordable = 0;
+        foreach (var d in GameData.Defs)
+            if (GameData.IsUnlocked(d.id) && !GameData.IsMax(d.id) && GameData.Gold >= GameData.Cost(d.id)) affordable++;
+        sellLabel.text = affordable > 0
+            ? $"강화\n<size=22>{affordable}개 가능</size>"
+            : "강화";
+        sellLabel.fontSize = 36;
+        // 정산이 끝나면 주인공은 '다시 사냥' → 이 버튼은 차분한 나무색으로
+        UIKit.BodyOf(sellBtn).color = WoodUI.Btn;
+        var sellLip = sellRt.Find("Lip");
+        if (sellLip != null) sellLip.GetComponent<Image>().color = WoodUI.BtnLip;
+        sellLabel.color = WoodUI.Cream;
+        sellRt.anchoredPosition = new Vector2(-250, 165);
+        sellRt.sizeDelta = new Vector2(460, 130);
+
+        // 재시도는 빠르게: 같은 사냥터로 바로 다시 출발 (사냥 나가기 → 카드 선택 생략)
+        int st = Mathf.Clamp(GameData.SelectedStage, 0, GameData.UnlockedStages - 1);
+        bool done = false, again = false;
+        var againRt = UIKit.Place(win, "AgainBtn", new Vector2(0.5f, 0), new Vector2(250, 165), new Vector2(460, 130));
+        WoodUI.Button(againRt, $"다시 사냥\n<size=22>{GameData.StageNames[st]}</size>", 36, WoodUI.Hunt, WoodUI.HuntLip, Color.white,
+            () => { again = true; done = true; }, out _);
+        Anim.PopIn(againRt, 0.3f);
+        if (!GameData.MansionOwned && GameData.Gold >= GameData.MansionPrice)
+        {
+            remainText.text = "대저택 구매 가능";
+            remainText.color = GoldC;
+        }
         sellBtn.onClick.AddListener(() => done = true);
         while (!done) yield return null;
 
+        if (again)
+        {
+            Sfx.Play("click", 0.7f);
+            GameData.SelectedStage = st;
+            GameData.Save();
+            SceneFader.Load("Hunt");
+            yield break;
+        }
+        if (goldCard != null && goldCardIdx >= 0) goldCard.SetSiblingIndex(goldCardIdx);
         Anim.CloseModal(ov, win);
         RefreshAll();
-        if (!GameData.MansionOwned && GameData.Gold >= GameData.MansionPrice) Toast("대저택을 구매할 수 있어요!");
+        if (!GameData.MansionOwned && GameData.Gold >= GameData.MansionPrice) Toast("대저택 구매 가능");
     }
+
+    // ================= 정산 동전 연출 =================
+    const float HoldDelay = 0.3f;        // 꾹 누른 뒤 연속 판매가 시작되기까지(초)
+    const float HoldRateStart = 8f;      // 연속 판매 시작 속도(마리/초)
+    const float HoldRateMax = 40f;       // 최대 속도(마리/초)
+    const float HoldRampTime = 1.5f;     // 최대 속도까지 걸리는 시간(초)
+    const int MaxFlyingCoins = 24;       // 동시에 날아가는 동전 상한
+    const float MaxCoinDt = 1f / 30f;    // 동전 애니메이션 한 프레임 최대 시간
+    int coinsFlying;
+    float lastCoinPulse;
+
+    void SpawnCoin(RectTransform from)
+    {
+        if (coinsFlying >= MaxFlyingCoins || from == null) return;
+        var target = root.Find("GoldCard/Coin") as RectTransform;
+        if (target == null) target = root.Find("GoldCard") as RectTransform;
+        if (target == null) return;
+        coinsFlying++;
+        Vector3 start = root.InverseTransformPoint(from.position) + new Vector3(UnityEngine.Random.Range(-120f, 120f), UnityEngine.Random.Range(0f, 30f), 0f);
+        StartCoroutine(CoinFly(start, target));
+    }
+
+    /// <summary>동전: 버튼에서 튀어 올랐다가(빙글빙글) 금고 카드의 동전 아이콘으로 빨려 들어감</summary>
+    IEnumerator CoinFly(Vector3 start, RectTransform target)
+    {
+        var rt = UIKit.Place(root, "FlyCoin", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40));
+        rt.localPosition = start;
+        // 어두운 테두리 + 금색 몸통 + 하이라이트 (밝은/어두운 배경 모두에서 보이게)
+        UIKit.AddCircle(rt, new Color(0.45f, 0.25f, 0.04f)).raycastTarget = false;
+        UIKit.AddCircle(UIKit.Place(rt, "In", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(32, 32)), new Color(1f, 0.8f, 0.25f)).raycastTarget = false;
+        UIKit.AddCircle(UIKit.Place(rt, "Hi", new Vector2(0.5f, 0.5f), new Vector2(-6, 7), new Vector2(11, 11)), new Color(1f, 0.97f, 0.78f)).raycastTarget = false;
+
+        // 1) 튀어 오르기
+        Vector2 v = new Vector2(UnityEngine.Random.Range(-280f, 280f), UnityEngine.Random.Range(420f, 640f));
+        Vector3 p = start;
+        float spin = UnityEngine.Random.Range(14f, 22f);
+        for (float t = 0f; t < 0.22f; )
+        {
+            float dt = Mathf.Min(Time.unscaledDeltaTime, MaxCoinDt);   // 프레임이 크게 끊겨도 동전이 튀어나가지 않게
+            t += dt;
+            v.y -= 2400f * dt;
+            p += (Vector3)(v * dt);
+            if (rt == null) yield break;
+            rt.localPosition = p;
+            rt.localScale = new Vector3(0.25f + 0.75f * Mathf.Abs(Mathf.Cos(t * spin)), 1f, 1f);
+            yield return null;
+        }
+
+        // 2) 금고로 빨려 들어가기 (처음엔 천천히, 끝에서 빠르게)
+        Vector3 from = p;
+        for (float k = 0f; k < 1f; k += Mathf.Min(Time.unscaledDeltaTime, MaxCoinDt) / 0.36f)
+        {
+            if (rt == null || target == null) yield break;
+            Vector3 to = root.InverseTransformPoint(target.position);
+            float e = k * k;
+            rt.localPosition = Vector3.Lerp(from, to, e) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 70f;
+            rt.localScale = Vector3.one * Mathf.Lerp(1f, 0.55f, e);
+            yield return null;
+        }
+        if (rt != null) Destroy(rt.gameObject);
+        coinsFlying--;
+        if (target != null && Time.unscaledTime - lastCoinPulse > 0.09f)
+        {
+            lastCoinPulse = Time.unscaledTime;
+            Anim.Pulse(target, 0.14f, 0.16f);
+        }
+    }
+
 
     // ================= 엔딩 =================
     static float EaseOutBack(float t)
@@ -793,10 +923,10 @@ public class ShopManager : MonoBehaviour
 
         var title = UIKit.Label(ov, "축하합니다!", 90, Color.white, new Vector2(0, 0.87f), new Vector2(1, 0.99f), Vector2.zero, Vector2.zero, TextAnchor.MiddleCenter, FontStyle.Bold);
         UIKit.AddShadow(title, 4f);
-        var sub = UIKit.Label(ov, "5천억 골드를 모아 꿈의 대저택을 마련했습니다.\n활잡이는 이제 따뜻한 집에서 행복하게 은퇴합니다.", 32, Color.white,
+        var sub = UIKit.Label(ov, "드디어 내 집 마련.\n활잡이는 이제 활을 내려놓는다.", 32, Color.white,
             new Vector2(0, 0.75f), new Vector2(1, 0.87f), Vector2.zero, Vector2.zero, TextAnchor.MiddleCenter, FontStyle.Bold);
         UIKit.AddShadow(sub, 2f);
-        var stats = UIKit.Label(ov, $"총 사냥 {GameData.HuntCount}회 · 잡은 새 {GameData.TotalCaught}마리 · 누적 수익 {GameData.FormatGold(GameData.TotalEarned)} G", 28, Color.white,
+        var stats = UIKit.Label(ov, $"사냥 {GameData.HuntCount}회   새 {GameData.TotalCaught}마리   누적 {GameData.FormatGold(GameData.TotalEarned)} G", 28, Color.white,
             new Vector2(0, 0.15f), new Vector2(1, 0.23f), Vector2.zero, Vector2.zero, TextAnchor.MiddleCenter, FontStyle.Bold);
         UIKit.AddShadow(stats, 2f);
         title.enabled = sub.enabled = stats.enabled = false;
@@ -809,10 +939,10 @@ public class ShopManager : MonoBehaviour
         house.localScale = Vector3.one;
         title.enabled = sub.enabled = stats.enabled = true;
 
-        UIKit.MakeButton(UIKit.Place(ov, "Continue", new Vector2(0.5f, 0f), new Vector2(-210, 70), new Vector2(370, 86)),
-            "계속 플레이", 32, UITheme.BtnSuccess, Color.white, () => { Destroy(ov.gameObject); RefreshAll(); }, out _);
-        UIKit.MakeButton(UIKit.Place(ov, "Restart", new Vector2(0.5f, 0f), new Vector2(210, 70), new Vector2(370, 86)),
-            "처음부터 다시", 32, UITheme.BtnPrimary, Color.white, () => { GameData.ResetAll(); SceneFader.Load("Title"); }, out _);
+        WoodUI.Button(UIKit.Place(ov, "Continue", new Vector2(0.5f, 0f), new Vector2(-210, 70), new Vector2(370, 86)),
+            "계속 플레이", 32, WoodUI.Hunt, WoodUI.HuntLip, Color.white, () => { Destroy(ov.gameObject); RefreshAll(); }, out _);
+        WoodUI.Button(UIKit.Place(ov, "Restart", new Vector2(0.5f, 0f), new Vector2(210, 70), new Vector2(370, 86)),
+            "처음부터 다시", 32, WoodUI.Btn, WoodUI.BtnLip, WoodUI.Cream, () => { GameData.ResetAll(); SceneFader.Load("Title"); }, out _);
 
         while (ov != null)
         {

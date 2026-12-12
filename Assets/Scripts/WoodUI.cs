@@ -32,6 +32,10 @@ public static class WoodUI
     public static readonly Color Btn = new Color(0.53f, 0.36f, 0.22f);
     public static readonly Color BtnLip = new Color(0.23f, 0.13f, 0.07f);
     public static readonly Color Parchment = new Color(0.95f, 0.89f, 0.76f);
+    public static readonly Color Disabled = new Color(0.36f, 0.27f, 0.20f);         // 누를 수 없는 버튼
+    public static readonly Color Dim = new Color(0.05f, 0.02f, 0.01f, 0.72f);       // 모달 뒤 어둡게
+    public static readonly Color HudBg = new Color(0.16f, 0.09f, 0.05f, 0.78f);     // 사냥 HUD 바탕 (반투명 가죽)
+    public static readonly Color HudFace = new Color(0.20f, 0.11f, 0.06f, 0.94f);   // 타이머·스킬 버튼 안쪽
 
     static Sprite stitch, dashH, dashV;
 
@@ -39,44 +43,13 @@ public static class WoodUI
     static void ResetStatics() { stitch = dashH = dashV = null; }
 
     // ---------------- 스프라이트 ----------------
-    /// <summary>바느질 점선 테두리 (Tiled + border, 모서리 반지름 14px).</summary>
-    public static Sprite Stitch
-    {
-        get
-        {
-            if (stitch != null) return stitch;
-            const int S = 64, B = 24;
-            const float R = 14f, half = 30f, w = 1.15f;
-            var tex = new Texture2D(S, S, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            var px = new Color32[S * S];
-            for (int y = 0; y < S; y++)
-                for (int x = 0; x < S; x++)
-                {
-                    float fx = x + 0.5f - S * 0.5f, fy = y + 0.5f - S * 0.5f;
-                    // 둥근 사각형 SDF
-                    float qx = Mathf.Abs(fx) - (half - R), qy = Mathf.Abs(fy) - (half - R);
-                    float outside = new Vector2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude;
-                    float d = outside + Mathf.Min(Mathf.Max(qx, qy), 0) - R;
-                    float a = Mathf.Clamp01(w - Mathf.Abs(d));
-                    // 점선: 직선 구간은 좌표, 모서리는 호 길이 기준
-                    float s;
-                    if (qx > 0 && qy > 0) s = Mathf.Atan2(qy, qx) * R;
-                    else if (qx > qy) s = y;
-                    else s = x;
-                    if (Mathf.Repeat(s, 8f) >= 5f) a = 0f;
-                    px[y * S + x] = new Color32(255, 255, 255, (byte)(a * 255));
-                }
-            tex.SetPixels32(px);
-            tex.Apply();
-            stitch = Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(B, B, B, B));
-            return stitch;
-        }
-    }
+    /// <summary>안쪽 테두리 선: 매끄러운 바느질 점선 대신 픽셀 한 줄 (레트로 픽셀 UI).</summary>
+    public static Sprite Stitch => UIKit.FrameSprite;
 
     static Sprite MakeDash(bool vertical)
     {
         int w = vertical ? 6 : 16, h = vertical ? 16 : 6;
-        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point };
         var px = new Color32[w * h];
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
@@ -98,16 +71,21 @@ public static class WoodUI
     {
         if (shadow > 0f)
         {
-            var sh = UIKit.Rect(rt, "Shadow", Vector2.zero, Vector2.one, new Vector2(-14, -22 - lipH), new Vector2(14, 6));
+            // 단단한 픽셀 그림자 (번지지 않음)
+            float u = UIKit.PixelUnit;
+            var sh = UIKit.Rect(rt, "Shadow", Vector2.zero, Vector2.one, new Vector2(u, -lipH - u * 2f), new Vector2(u, -u * 2f));
             var si = UIKit.AddImage(sh, new Color(0, 0, 0, 0.5f * shadow));
             si.sprite = UIKit.SoftSprite;
             si.type = Image.Type.Sliced;
+            si.pixelsPerUnitMultiplier = 1f / u;
         }
         UIKit.AddRound(UIKit.Rect(rt, "Lip", Vector2.zero, Vector2.one, new Vector2(0, -lipH), new Vector2(0, -lipH)), lip, radius);
         var b = UIKit.AddRound(UIKit.Fill(rt, "Body"), body, radius, raycast);
-        // 윗면 하이라이트
-        UIKit.AddRound(UIKit.Rect(b.rectTransform, "Hi", new Vector2(0, 1), Vector2.one, new Vector2(radius * 0.6f, -3), new Vector2(-radius * 0.6f, -1)),
-            new Color(1f, 0.92f, 0.78f, 0.28f), 1f);
+        // 윗면 밝은 한 줄 (픽셀)
+        UIKit.AddImage(UIKit.Rect(b.rectTransform, "Hi", new Vector2(0, 1), Vector2.one, new Vector2(UIKit.PixelUnit * 2f, -UIKit.PixelUnit * 2f), new Vector2(-UIKit.PixelUnit * 2f, -UIKit.PixelUnit)),
+            new Color(1f, 0.92f, 0.78f, 0.28f));
+        // 어두운 픽셀 외곽선
+        UIKit.AddOutline(b, new Color(0.08f, 0.04f, 0.02f, 0.85f), UIKit.PixelUnit * 0.75f);
         return b;
     }
 
@@ -124,8 +102,29 @@ public static class WoodUI
         var st = UIKit.Rect(parent, "Stitch", Vector2.zero, Vector2.one, new Vector2(inset, inset), new Vector2(-inset, -inset));
         var img = UIKit.AddImage(st, c);
         img.sprite = Stitch;
-        img.type = Image.Type.Tiled;
+        img.type = Image.Type.Sliced;
+        img.pixelsPerUnitMultiplier = 1f / (UIKit.PixelUnit * 0.75f);
         return img;
+    }
+
+    /// <summary>어두운 덮개 + 가죽 창. 덮개를 반환하고 win에 창을 돌려줌. 등장 연출(Anim.OpenModal)은 호출하는 쪽에서.</summary>
+    public static RectTransform Modal(RectTransform root, string name, Vector2 size, out RectTransform win, float radius = 26f)
+    {
+        var ov = UIKit.Fill(root, name);
+        UIKit.AddImage(ov, Dim, true);
+        win = UIKit.Place(ov, "Window", new Vector2(0.5f, 0.5f), Vector2.zero, size);
+        LeatherCard(win, radius);
+        return ov;
+    }
+
+    /// <summary>창 제목 (금색 + 아래 그림자). top/bottom은 창 위쪽 기준 오프셋(음수).</summary>
+    public static Text Title(RectTransform win, string text, int size, float top, float bottom)
+    {
+        var t = UIKit.Label(win, text, size, GoldText, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, bottom), new Vector2(0, top), TextAnchor.MiddleCenter, FontStyle.Bold);
+        var s = t.gameObject.AddComponent<Shadow>();
+        s.effectColor = new Color(0.2f, 0.08f, 0.02f, 0.9f);
+        s.effectDistance = new Vector2(0, -3);
+        return t;
     }
 
     /// <summary>나무/가죽 느낌 버튼 (lip 포함). UIKit.MakeButton과 같은 효과음/호버 연출.</summary>

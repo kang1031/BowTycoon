@@ -14,6 +14,19 @@ public static class Sfx
     const float BgmFade = 0.8f;   // 곡 전환 페이드 시간(초)
 
     static AudioSource[] pool;
+    static int[] poolPrio;        // 각 채널에서 재생 중인 소리의 우선순위
+
+    // 효과음 우선순위: 플레이어에게 중요한 소리일수록 높게 (채널이 모자랄 때 낮은 것부터 양보)
+    static readonly Dictionary<string, int> Priority = new Dictionary<string, int>
+    {
+        { "fanfare", 6 }, { "timeover", 6 },
+        { "rare", 5 }, { "crit", 5 }, { "go", 5 },
+        { "kill", 4 }, { "fever", 4 }, { "cash", 4 }, { "unlock", 4 }, { "upgrade", 4 },
+        { "hit", 3 }, { "explode", 3 }, { "combo", 3 }, { "coin", 3 }, { "ready", 3 }, { "fail", 3 },
+        { "shoot", 2 }, { "click", 2 },
+        { "draw", 1 }, { "tick", 1 }, { "miss", 1 },
+    };
+    const int DefaultPriority = 2;
     static AudioSource[] bgm;     // 크로스페이드용 2개
     static int bgmCur;
     static string bgmName;
@@ -46,7 +59,7 @@ public static class Sfx
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        pool = null; bgm = null; bgmName = null; bgmCur = 0;
+        pool = null; poolPrio = null; bgm = null; bgmName = null; bgmCur = 0;
         next = 0;
         master = sfxVol = bgmVol = -1f;
         clips.Clear();
@@ -61,6 +74,7 @@ public static class Sfx
         go.AddComponent<AudioListener>();
         go.AddComponent<SfxRunner>();
         pool = new AudioSource[PoolSize];
+        poolPrio = new int[PoolSize];
         for (int i = 0; i < PoolSize; i++)
         {
             var s = go.AddComponent<AudioSource>();
@@ -101,8 +115,27 @@ public static class Sfx
         lastPlayed[name] = now;
 
         Ensure();
-        var s = pool[next];
-        next = (next + 1) % PoolSize;
+        int prio = Priority.TryGetValue(name, out int pr) ? pr : DefaultPriority;
+        int pick = -1;
+        for (int i = 0; i < PoolSize; i++)
+        {
+            int j = (next + i) % PoolSize;
+            if (!pool[j].isPlaying) { pick = j; break; }
+        }
+        if (pick < 0)
+        {
+            // 채널이 다 찼으면: 우선순위가 가장 낮고 가장 오래 재생된 소리를 빼앗음
+            int bestP = int.MaxValue; float bestT = -1f;
+            for (int i = 0; i < PoolSize; i++)
+            {
+                float t = pool[i].time;
+                if (poolPrio[i] < bestP || (poolPrio[i] == bestP && t > bestT)) { bestP = poolPrio[i]; bestT = t; pick = i; }
+            }
+            if (bestP > prio) return;   // 더 중요한 소리만 울리는 중이면 이번 소리는 생략
+        }
+        next = (pick + 1) % PoolSize;
+        poolPrio[pick] = prio;
+        var s = pool[pick];
         s.clip = clip;
         s.volume = Mathf.Clamp01(v);
         s.pitch = pitch;
